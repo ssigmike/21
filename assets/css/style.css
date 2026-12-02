@@ -1,0 +1,235 @@
+/* 21 cutz – Fehérváry Tomi, Baja
+   VOICE: rövid, magabiztos, a szakma nyelvén. Csak magyarul.
+   IDEA: a vágás pillanata: tiszta tér, éles vonalak, egy határozott mozdulat (az intro).
+   PICTURE: maga a wordmark a hős, utána Tomi saját fotói és videója.
+   COLOUR and TYPE: jégfehér alap, tinta, barbicide kék csak ott, ahol foglalni lehet. Archivo, extra széles.
+   LAYOUT: intro → oldalra csúszó galéria → kinyíló videó → kék foglalás sáv → footer. */
+
+:root {
+  --ice: #EEF3F5;
+  --ink: #06080A;
+  --blue: #0A6CAD;
+  --blue-d: #08578C;
+  --slate: #4A5761;
+  --line: #D3DCE1;
+  --ph: #DDE5EA;
+  --mist: #A9B6BF;
+  --bar: 72px;
+  --pad: clamp(20px, 4vw, 56px);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --edge: max(var(--pad), calc((100% - 1440px) / 2 + var(--pad)));
+  color-scheme: light;
+}
+@media (max-width: 699px) { :root { --bar: 56px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body {
+  margin: 0;
+  background: var(--ice);
+  color: var(--ink);
+  font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+img, video, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+::selection { background: var(--blue); color: #fff; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+
+.skip {
+  position: absolute; left: 12px; top: -80px; z-index: 100;
+  padding: 12px 18px; background: var(--ink); color: var(--ice);
+  font-weight: 700; text-decoration: none;
+}
+.skip:focus { top: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Display betűk: a logó, a címek */
+.h2, .wordmark, .nav-mark, .foot-mark { font-weight: 900; font-stretch: 125%; letter-spacing: -.03em; }
+.h2 { margin: 0; font-size: clamp(56px, 9vw, 140px); line-height: .9; }
+
+/* Gombok */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 56px; padding: 0 34px; border-radius: 999px;
+  font-size: 18px; font-weight: 700; font-stretch: 110%; line-height: 1;
+  text-decoration: none; white-space: nowrap;
+  transition: background-color .2s, transform .2s var(--ease);
+}
+.btn:active { transform: scale(.97); }
+.btn--blue { background: var(--blue); color: #fff; }
+.btn--blue:hover { background: var(--blue-d); }
+.btn--white { background: #fff; color: var(--blue); }
+.btn--white:hover { background: #E3ECF2; }
+.btn--sm { min-height: 44px; padding: 0 22px; font-size: 15px; }
+.btn--lg { min-height: 64px; padding: 0 40px; font-size: 20px; font-weight: 800; }
+.btn .sm { display: none; }
+@media (max-width: 699px) { .btn .lg { display: none; } .btn .sm { display: inline; } }
+
+/* Felső sáv: a kis logó és a foglalás gomb akkor úszik be, amikor a nagy logó / a hero gombja felül kezd kilógni */
+.nav {
+  position: sticky; top: 0; z-index: 50; height: var(--bar);
+  background: rgba(238, 243, 245, 0); box-shadow: 0 1px 0 rgba(211, 220, 225, 0);
+  transition: background-color .3s, box-shadow .3s;
+}
+.nav.is-solid {
+  background: rgba(238, 243, 245, .98); box-shadow: 0 1px 0 var(--line);
+}
+.nav-in {
+  max-width: 1440px; height: 100%; margin: 0 auto; padding: 0 var(--pad);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.slot { display: grid; align-items: center; height: 44px; overflow: hidden; }
+.slot--end { justify-items: end; }
+.slot > * { grid-area: 1 / 1; }
+.slot .out { display: flex; align-items: center; height: 44px; font-size: 15px; color: var(--slate); text-decoration: none; }
+.nav-mark { display: flex; align-items: center; height: 44px; font-size: clamp(24px, 2.2vw, 30px); line-height: 1; color: var(--ink); text-decoration: none; }
+.slot .in { transform: translateY(100%); opacity: 0; visibility: hidden; }
+.slot.is-on .in { transform: none; opacity: 1; visibility: visible; }
+.slot.is-on .out { transform: translateY(-100%); opacity: 0; visibility: hidden; }
+.nav.is-ready .slot > * { transition: transform .34s var(--ease), opacity .34s var(--ease), visibility .34s; }
+
+/* Hero és intro */
+.hero {
+  min-height: calc(100vh - var(--bar));
+  min-height: calc(100svh - var(--bar));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(28px, 5vh, 48px);
+  padding: 24px var(--pad) clamp(64px, 12vh, 120px);
+  text-align: center;
+}
+.wordmark {
+  position: relative; width: 100%; margin: 0;
+  display: flex; justify-content: center; align-items: center; gap: .06em;
+  font-size: clamp(60px, min(17vw, 30vh), 260px); line-height: 1;
+}
+.wordmark span { display: inline-block; }
+.wm-1 { position: relative; z-index: 1; }
+.wm-c { position: relative; z-index: 2; margin-left: .16em; }
+.hero-after { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.tagline { margin: 0; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.4; color: var(--slate); }
+.intro-pending .wordmark span, .intro-pending .hero-after { opacity: 0; }
+
+/* Munkák: mobilon ujjal húzható, desktopon lefelé görgetésre oldalra csúszik (.js-pin) */
+.works { padding: clamp(72px, 9vw, 140px) 0; border-top: 1px solid var(--line); }
+.works-head {
+  width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 var(--pad);
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 24px;
+}
+.works-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.works-tools p { margin: 0 12px 0 0; font-size: 17px; line-height: 1.4; color: var(--slate); }
+.arrow {
+  flex: none; width: 48px; height: 48px; padding: 0;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
+  cursor: pointer; transition: background-color .2s, color .2s, opacity .2s;
+}
+.arrow:hover:not(:disabled) { background: var(--ink); color: var(--ice); }
+.arrow:disabled { opacity: .28; cursor: default; }
+.track {
+  margin-top: clamp(28px, 4vw, 48px);
+  display: flex; gap: clamp(14px, 1.8vw, 24px);
+  padding: 0 var(--edge) 4px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding: 0 var(--edge);
+  scrollbar-width: none; outline-offset: -2px;
+}
+.track::-webkit-scrollbar { display: none; }
+.work { flex: none; width: min(78vw, 340px, 48vh); margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 12px; }
+.work img { width: 100%; height: auto; aspect-ratio: 3 / 5; object-fit: cover; background: var(--ph); }
+.work figcaption { font-size: clamp(17px, 1.4vw, 20px); font-weight: 700; font-stretch: 112%; line-height: 1.25; }
+.progress { display: none; }
+@media (max-width: 599px) { .works-tools p { flex-basis: 100%; margin: 0 0 4px; } }
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .js-pin .works { padding: 0; }
+  .js-pin .works-pin {
+    position: sticky; top: 0;
+    height: 100vh; height: 100svh;
+    padding-top: var(--bar);
+    display: flex; flex-direction: column; justify-content: center;
+    overflow: hidden;
+  }
+  .js-pin .works .h2 { font-size: clamp(56px, min(9vw, 13vh), 140px); }
+  .js-pin .track { overflow: visible; scroll-snap-type: none; padding-bottom: 0; will-change: transform; }
+  .js-pin .work { width: auto; }
+  .js-pin .work img { width: auto; height: min(52vh, 600px); }
+  .js-pin .progress { display: block; width: 100%; max-width: 1440px; margin: clamp(20px, 3vh, 32px) auto 0; padding: 0 var(--pad); }
+  .progress i { position: relative; display: block; height: 2px; background: var(--line); }
+  .progress i::after {
+    content: ""; position: absolute; inset: 0; background: var(--ink);
+    transform: scaleX(var(--p, 0)); transform-origin: 0 50%;
+  }
+}
+
+/* Nézz bele!: alapból egyszerű elrendezés; .js-cine módban görgetésre kis kártyából kitölti a képernyőt */
+.watch { background: var(--ink); color: var(--ice); padding: clamp(72px, 9vw, 140px) 0; }
+.watch-stage {
+  max-width: 1440px; margin: 0 auto; padding: 0 var(--pad);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 40px 64px;
+}
+.watch-copy { flex: 1 1 380px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.watch-copy p { margin: 0; max-width: 28em; font-size: clamp(17px, 1.4vw, 20px); color: var(--mist); }
+.watch-copy a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ice); font-weight: 600; text-underline-offset: 6px; }
+.watch-copy a:hover { color: #fff; }
+.watch :focus-visible { outline-color: var(--ice); }
+.watch-frame { position: relative; flex: 0 1 405px; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: #16191C; }
+.watch-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vbtn {
+  position: absolute; right: 14px; bottom: 14px; z-index: 2;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
+  display: grid; place-items: center;
+  background: rgba(238, 243, 245, .92); color: var(--ink);
+  cursor: pointer; transform-origin: 100% 100%;
+}
+.vbtn .i-pause { display: none; }
+.vbtn.is-playing .i-play { display: none; }
+.vbtn.is-playing .i-pause { display: block; }
+@media (max-width: 699px) { .watch-frame { flex-basis: 100%; } }
+
+.js-cine .watch { padding: 0; height: 200vh; }
+.js-cine .watch-stage {
+  position: sticky; top: 0;
+  height: 100vh; height: 100svh;
+  max-width: none; padding: 0; display: block; overflow: hidden;
+}
+.js-cine .watch-copy { position: absolute; z-index: 1; left: var(--pad); right: var(--pad); top: calc(var(--bar) + 20px); }
+.js-cine .watch .h2 { font-size: clamp(56px, 16vw, 140px); }
+.js-cine .watch-frame { position: absolute; z-index: 2; inset: 0; width: auto; aspect-ratio: auto; transform-origin: 50% 50%; will-change: transform; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .js-cine .watch { height: 220vh; }
+  .js-cine .watch .h2 { font-size: clamp(56px, min(9vw, 15vh), 140px); }
+  .js-cine .watch-copy { left: var(--edge); right: auto; top: calc(50% + var(--bar) / 2); width: min(44vw, 620px); transform: translateY(-50%); }
+  .js-cine .watch-frame { inset: auto; top: calc(var(--bar) + 24px); left: 50%; height: calc(100% - var(--bar) - 48px); width: auto; aspect-ratio: 9 / 16; }
+}
+
+/* Foglalás */
+.book { background: var(--blue); color: #fff; padding: clamp(88px, 11vw, 180px) 0; }
+.book-in {
+  max-width: 1440px; margin: 0 auto; padding: 0 var(--pad);
+  display: flex; flex-direction: column; align-items: flex-start; gap: clamp(28px, 3vw, 40px);
+}
+.book .h2 { font-size: clamp(64px, 12vw, 200px); line-height: .86; letter-spacing: -.035em; }
+.book-row { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; }
+.book-row p { margin: 0; max-width: 28em; font-size: 18px; line-height: 1.5; }
+.book :focus-visible { outline-color: #fff; }
+@media (max-width: 599px) { .book-row { flex-direction: column; align-items: stretch; } .book-row .btn { width: 100%; } }
+
+/* Footer */
+.foot {
+  max-width: 1440px; margin: 0 auto; padding: 40px var(--pad) 32px;
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px;
+}
+.foot-mark { font-size: 32px; line-height: 1; }
+.foot-meta { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: var(--slate); }
+.foot-meta a { color: var(--slate); }
+
+@media (prefers-reduced-motion: reduce) {
+  .slot .in, .slot.is-on .out { transform: none; }
+  .nav.is-ready .slot > * { transition: opacity .2s, visibility .2s; }
+  .btn { transition: none; }
+}
