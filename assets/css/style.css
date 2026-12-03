@@ -122,7 +122,7 @@ a { color: inherit; }
 .intro-pending .wordmark span, .intro-pending .hero-after, .intro-pending .nav .slot { opacity: 0; }
 
 /* Munkák: mobilon ujjal húzható, desktopon lefelé görgetésre oldalra csúszik (.js-pin) */
-.works { padding: clamp(72px, 9vw, 140px) 0; border-top: 1px solid var(--line); background: var(--ice); }
+.works { position: relative; padding: clamp(72px, 9vw, 140px) 0; border-top: 1px solid var(--line); background: var(--ice); }
 .works-head {
   width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 var(--pad);
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 24px;
@@ -162,10 +162,13 @@ a { color: inherit; }
     overflow: hidden;
   }
   .js-pin .works .h2 { font-size: clamp(56px, min(9vw, 13vh), 140px); }
-  .js-pin .track { overflow: visible; scroll-snap-type: none; padding-bottom: 0; will-change: transform; }
+  /* Rögzített galériánál a képszalag a képernyő széléig ér: elején az első kép a bal, a végén az utolsó a jobb szélnél áll,
+     így széles (pl. 21:9-es) monitoron sem marad üres sáv mellette. */
+  .js-pin .track { overflow: visible; scroll-snap-type: none; padding: 0 var(--pad); will-change: transform; }
+  .js-pin .works-head { max-width: none; }
   .js-pin .work { width: auto; }
-  .js-pin .work img { width: auto; height: min(52vh, 600px); }
-  .js-pin .progress { display: block; width: 100%; max-width: 1440px; margin: clamp(20px, 3vh, 32px) auto 0; padding: 0 var(--pad); }
+  .js-pin .work img { width: auto; height: min(52vh, 760px); }
+  .js-pin .progress { display: block; width: 100%; margin: clamp(20px, 3vh, 32px) 0 0; padding: 0 var(--pad); }
   .progress i { position: relative; display: block; height: 2px; background: var(--line); }
   .progress i::after {
     content: ""; position: absolute; inset: 0; background: var(--ink);
@@ -267,10 +270,17 @@ a { color: inherit; }
   .sda.js-rise .vctl { animation: c21-rise-ctl linear both; animation-timeline: --rise; animation-range: entry 0% contain 0%; }
 }
 /* A „munkák” fejléce görgetésre jön be: amíg csak kilóg alul, nem látszik. */
+/* Előtte a hero és a munkák közti vonal húzódik be balról jobbra, szintén görgetésre. */
 @keyframes c21-head { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes c21-line { from { transform: scaleX(0); } to { transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .sda:not(.js-pin) .works-head { animation: c21-head linear both; animation-timeline: view(); animation-range: entry 15% cover 30%; }
+    .sda:not(.js-pin) .works { border-top-color: transparent; view-timeline: --works-in block; view-timeline-inset: 0px; }
+    .sda:not(.js-pin) .works::before {
+      content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--line);
+      transform-origin: 0 50%; animation: c21-line linear both; animation-timeline: --works-in; animation-range: entry 60px entry 360px;
+    }
   }
 }
 
@@ -283,7 +293,7 @@ a { color: inherit; }
 .book .h2 { font-size: clamp(64px, 12vw, 200px); line-height: .86; letter-spacing: -.035em; }
 .book-note { margin: 0; max-width: 28em; font-size: 18px; line-height: 1.5; }
 /* A naptár fehér kártyán ül: a Calendly saját színeit nem írjuk felül (ingyenes csomagban nem is lehet). */
-.book-cal { position: relative; width: 100%; max-width: 1060px; background: #fff; color: var(--ink); }
+.book-cal { position: relative; width: 100%; max-width: 1060px; background: #fff; color: var(--ink); border-radius: clamp(20px, 2vw, 28px); overflow: hidden; }
 .book-cal.is-on { min-height: var(--cal-h, 1150px); }
 .book-cal iframe { display: block; width: 100%; height: var(--cal-h, 1150px); border: 0; opacity: 0; transition: opacity .3s; }
 .book-cal.is-loaded iframe { opacity: 1; }
@@ -302,8 +312,7 @@ a { color: inherit; }
   .book-note, .book-alt { grid-column: 1; }
   .book-cal { grid-column: 2; grid-row: 1 / span 3; max-width: none; }
 }
-/* Telefonon a naptár a képernyő teljes szélességét kapja */
-@media (max-width: 599px) { .book-cal { width: calc(100% + 2 * var(--pad)); max-width: none; margin: 0 calc(-1 * var(--pad)); } }
+
 
 /* Footer: a kék foglalás sáv folytatása, így az oldal kékkel ér véget */
 .site-foot { background: var(--blue); color: #fff; }
