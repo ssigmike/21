@@ -167,10 +167,12 @@
   <section class="book" id="foglalas" aria-labelledby="foglalas-cim">
     <div class="book-in">
       <h2 class="h2" id="foglalas-cim">Foglalj<br>helyet.</h2>
-      <div class="book-row">
-        <a class="btn btn--white btn--lg" href="#foglalas" data-book>Időpontot foglalok</a>
-        <p>Baja, privát hely. A pontos címet a foglalás után kapod meg.</p>
+      <p class="book-note">Baja, privát hely. A pontos címet a foglalás után kapod meg.</p>
+      <!-- A Calendly naptár ide töltődik be (main.js). Ha nem jön be, ez a szöveg látszik. -->
+      <div class="book-cal" data-cal>
+        <p class="book-wait">Ha nem jelenik meg a naptár, írj Instagramon: <a href="https://www.instagram.com/21_cutz" target="_blank" rel="noopener">@21_cutz</a></p>
       </div>
+      <p class="book-alt" hidden>Nem töltődik be a naptár? <a href="#foglalas" target="_blank" rel="noopener" data-cal-alt>Foglalj a Calendly oldalán.</a></p>
     </div>
   </section>
 </main>
