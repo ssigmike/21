@@ -4,7 +4,8 @@
 
   /* ===== Beállítás =====
      Ide jön Tomi Calendly linkje, pl. 'https://calendly.com/21cutz/vagas'
-     Amíg üres, a foglalás gombok a lenti kék „Foglalj helyet.” sávhoz görgetnek. */
+     A foglalás gombok a lenti kék „Foglalj helyet.” sávhoz görgetnek, ott van beágyazva a naptár.
+     Amíg üres, a naptár helyén az Instagram-elérhetőség látszik. */
   const CALENDLY_URL = 'https://calendly.com/gyurkitsakos01/hajnyiras';
 
   const $ = (s, c = document) => c.querySelector(s);
@@ -114,6 +115,12 @@
         { offset: 1, opacity: 1, transform: 'none' }
       ], { duration: D + 800 * T });
     }
+    // A felső sáv két felirata („Baja”, „@21_cutz”) a kék gombbal együtt jelenik meg.
+    $$('.nav .slot').forEach(slot => A(slot, [
+      { offset: 0, opacity: 0, transform: 'translateY(8px)' },
+      { offset: 0.75, opacity: 0, transform: 'translateY(8px)', easing: OUT },
+      { offset: 1, opacity: 1, transform: 'none' }
+    ], { duration: D + 800 * T }));
     root.classList.remove('intro-pending');
     Promise.all(anims.map(a => a.finished)).then(() => anims.forEach(a => a.cancel())).catch(() => {});
   }
@@ -424,33 +431,49 @@
     addEventListener('load', toTop);
   }
 
-  /* ===== Foglalás: Calendly felugró ablak (csak kattintásra töltődik be) ===== */
+  /* ===== Foglalás: a Calendly naptár a kék sávba van beágyazva =====
+     A gombok a sávhoz görgetnek (sima #foglalas link). A naptár akkor töltődik be, amikor a látogató
+     a sáv közelébe ér, vagy rányom egy foglalás gombra. A Calendly jelzi a tartalma magasságát, ehhez igazítjuk
+     a keretet, így nincs benne külön görgetés: telefonon a naptár fölött is az oldal görög. */
   function booking() {
-    if (!CALENDLY_URL) return;
-    const url = CALENDLY_URL + (CALENDLY_URL.includes('?') ? '&' : '?') + 'primary_color=0071e3';
-    let ready = null;
-    const ensure = () => ready || (ready = new Promise((res, rej) => {
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://assets.calendly.com/assets/external/widget.css';
-      document.head.appendChild(css);
-      const s = document.createElement('script');
-      s.src = 'https://assets.calendly.com/assets/external/widget.js';
-      s.async = true;
-      s.onload = res;
-      s.onerror = rej;
-      document.head.appendChild(s);
-    }));
-    $$('[data-book]').forEach(a => {
-      a.href = CALENDLY_URL;
-      a.addEventListener('click', e => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-        e.preventDefault();
-        ensure()
-          .then(() => { if (window.Calendly) window.Calendly.initPopupWidget({ url }); else location.href = CALENDLY_URL; })
-          .catch(() => { location.href = CALENDLY_URL; });
-      });
+    const box = $('[data-cal]'), alt = $('[data-cal-alt]');
+    if (!box || !CALENDLY_URL) return;
+    let src;
+    try {
+      const u = new URL(CALENDLY_URL);
+      u.searchParams.set('embed_type', 'Inline');
+      if (location.host) u.searchParams.set('embed_domain', location.host);
+      u.searchParams.set('primary_color', '0071e3'); // csak fizetős Calendly-csomagban hat
+      src = u.toString();
+    } catch (e) { return; }
+    box.classList.add('is-on');
+    if (alt) { alt.href = CALENDLY_URL; alt.parentElement.hidden = false; }
+
+    let frame = null;
+    const load = () => {
+      if (frame) return;
+      frame = document.createElement('iframe');
+      frame.title = 'Időpontfoglalás (Calendly)';
+      frame.addEventListener('load', () => box.classList.add('is-loaded'), { once: true });
+      frame.src = src;
+      box.appendChild(frame);
+    };
+    addEventListener('message', e => {
+      if (!frame || e.source !== frame.contentWindow) return;
+      if (!/^https:\/\/([a-z0-9-]+\.)*calendly\.com$/i.test(e.origin)) return;
+      let d = e.data;
+      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
+      if (!d || d.event !== 'calendly.page_height') return;
+      const h = parseFloat(d.payload && d.payload.height);
+      if (h > 0) box.style.setProperty('--cal-h', Math.ceil(h) + 'px');
     });
+    $$('[data-book]').forEach(a => a.addEventListener('click', load));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => {
+        if (es.some(x => x.isIntersecting)) { io.disconnect(); load(); }
+      }, { rootMargin: '150% 0px 150% 0px' });
+      io.observe(box);
+    } else load();
   }
 
   /* ===== Indítás ===== */
