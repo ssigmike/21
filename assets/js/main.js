@@ -3,7 +3,7 @@
   'use strict';
 
   /* ===== Beállítás =====
-     Ide jön Tomi Calendly linkje, pl. 'https://calendly.com/21cutz/vagas'.
+     Ide jön Tomi Calendly linkje, pl. 'https://calendly.com/21cutz/vagas'
      Amíg üres, a foglalás gombok a lenti kék „Foglalj helyet.” sávhoz görgetnek. */
   const CALENDLY_URL = 'https://calendly.com/gyurkitsakos01/hajnyiras';
 
