@@ -98,11 +98,14 @@ a { color: inherit; }
 
 /* Hero és intro */
 .hero {
+  /* A hero a böngésző lebegő sávja mögötti részt is kitölti (100lvh), így alul nem lóg be a „munkák”.
+     A plusz rész alsó paddingként jön hozzá, így a tartalom közepe a látható részen marad. */
   min-height: calc(100vh - var(--bar));
-  min-height: calc(100svh - var(--bar));
+  min-height: calc(100lvh - var(--bar));
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: clamp(28px, 5vh, 48px);
   padding: 24px var(--pad) clamp(64px, 12vh, 120px);
+  padding-bottom: calc(clamp(64px, 12vh, 120px) + 100lvh - 100svh);
   text-align: center;
   background: var(--ice);
 }
@@ -116,7 +119,7 @@ a { color: inherit; }
 .wm-c { position: relative; z-index: 2; margin-left: .16em; }
 .hero-after { display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .tagline { margin: 0; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.4; color: var(--slate); }
-.intro-pending .wordmark span, .intro-pending .hero-after { opacity: 0; }
+.intro-pending .wordmark span, .intro-pending .hero-after, .intro-pending .nav .slot { opacity: 0; }
 
 /* Munkák: mobilon ujjal húzható, desktopon lefelé görgetésre oldalra csúszik (.js-pin) */
 .works { padding: clamp(72px, 9vw, 140px) 0; border-top: 1px solid var(--line); background: var(--ice); }
@@ -263,6 +266,13 @@ a { color: inherit; }
   .sda.js-rise .watch-frame { view-timeline: --rise block; view-timeline-inset: 0px; animation: c21-rise linear both; animation-timeline: --rise; animation-range: entry 0% contain 0%; }
   .sda.js-rise .vctl { animation: c21-rise-ctl linear both; animation-timeline: --rise; animation-range: entry 0% contain 0%; }
 }
+/* A „munkák” fejléce görgetésre jön be: amíg csak kilóg alul, nem látszik. */
+@keyframes c21-head { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sda:not(.js-pin) .works-head { animation: c21-head linear both; animation-timeline: view(); animation-range: entry 15% cover 30%; }
+  }
+}
 
 /* Foglalás */
 .book { background: var(--blue); color: #fff; padding: clamp(88px, 11vw, 180px) 0 clamp(64px, 8vw, 120px); }
@@ -271,10 +281,29 @@ a { color: inherit; }
   display: flex; flex-direction: column; align-items: flex-start; gap: clamp(28px, 3vw, 40px);
 }
 .book .h2 { font-size: clamp(64px, 12vw, 200px); line-height: .86; letter-spacing: -.035em; }
-.book-row { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; }
-.book-row p { margin: 0; max-width: 28em; font-size: 18px; line-height: 1.5; }
+.book-note { margin: 0; max-width: 28em; font-size: 18px; line-height: 1.5; }
+/* A naptár fehér kártyán ül: a Calendly saját színeit nem írjuk felül (ingyenes csomagban nem is lehet). */
+.book-cal { position: relative; width: 100%; max-width: 1060px; background: #fff; color: var(--ink); }
+.book-cal.is-on { min-height: var(--cal-h, 1150px); }
+.book-cal iframe { display: block; width: 100%; height: var(--cal-h, 1150px); border: 0; opacity: 0; transition: opacity .3s; }
+.book-cal.is-loaded iframe { opacity: 1; }
+@media (min-width: 640px) { .book-cal.is-on { min-height: var(--cal-h, 1050px); } .book-cal iframe { height: var(--cal-h, 1050px); } }
+@media (min-width: 1024px) { .book-cal.is-on { min-height: var(--cal-h, 950px); } .book-cal iframe { height: var(--cal-h, 950px); } }
+.book-wait { position: absolute; inset: 0 0 auto 0; margin: 0; padding: 28px; font-size: 16px; line-height: 1.5; color: var(--slate); }
+.book-wait a { color: var(--blue); }
+.book-cal.is-loaded .book-wait { visibility: hidden; }
+.book-alt { margin: 0; font-size: 15px; }
+.book-alt a { color: #fff; }
 .book :focus-visible { outline-color: #fff; }
-@media (max-width: 599px) { .book-row { flex-direction: column; align-items: stretch; } .book-row .btn { width: 100%; } }
+/* Széles képernyőn két oszlop: balra a cím, jobbra a naptár, így a gombról ideérve rögtön látszik a naptár is. */
+@media (min-width: 1024px) {
+  .book-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto 1fr; column-gap: clamp(40px, 5vw, 96px); row-gap: 28px; align-items: start; }
+  .book .h2 { grid-column: 1; font-size: clamp(64px, 7.4vw, 140px); }
+  .book-note, .book-alt { grid-column: 1; }
+  .book-cal { grid-column: 2; grid-row: 1 / span 3; max-width: none; }
+}
+/* Telefonon a naptár a képernyő teljes szélességét kapja */
+@media (max-width: 599px) { .book-cal { width: calc(100% + 2 * var(--pad)); max-width: none; margin: 0 calc(-1 * var(--pad)); } }
 
 /* Footer: a kék foglalás sáv folytatása, így az oldal kékkel ér véget */
 .site-foot { background: var(--blue); color: #fff; }
