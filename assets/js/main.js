@@ -16,10 +16,6 @@
   const mqCoarse = matchMedia('(pointer: coarse)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* nem baj */ } }
-  };
   const onChange = (mq, fn) => (mq.addEventListener ? mq.addEventListener('change', fn) : mq.addListener(fn));
 
   /* Görgetéshez kötött animációk: ahol a böngésző tudja (Chrome, Edge, Safari 26+), a CSS hajtja őket a grafikus
@@ -55,12 +51,12 @@
   })();
 
   /* ===== Intro: a „21” szétválik, középre jön a „cutz”, az 1-es a „cutz” mögött átcsúszik balra =====
-     Első látogatáskor ~2,3 mp, utána a rövid (~1 mp) változat fut. */
+     Mindig a teljes, ~2,3 mp-es változat fut (frissítéskor is). */
   async function intro() {
     if (!root.classList.contains('intro-pending')) return;
     const row = $('.wordmark'), c2 = $('.wm-2'), c1 = $('.wm-1'), cc = $('.wm-c'), after = $('.hero-after');
     if (!row || !c2 || !c1 || !cc || !c2.animate) { root.classList.remove('intro-pending'); return; }
-    const T = store.get('c21-intro') === '1' ? 0.4 : 1;
+    const T = 1;
     try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]); } catch (e) { /* mehet */ }
 
     // Mérés a végleges elrendezésen, ehhez képest mozgatunk.
@@ -120,7 +116,6 @@
       ], { duration: D + 800 * T });
     }
     root.classList.remove('intro-pending');
-    store.set('c21-intro', '1');
     Promise.all(anims.map(a => a.finished)).then(() => anims.forEach(a => a.cancel())).catch(() => {});
   }
 
@@ -294,10 +289,12 @@
         const x0 = sw - edge - (fw * s0) / 2;
         g = { wide, start, dist, s0, dx0: x0 - sw / 2, dy0: 0 };
       } else {
+        // A kinyílt videó a felső sáv alatt kezdődik (top: --bar), ehhez képest számolunk.
+        const ft = frame.offsetTop, fh = frame.offsetHeight;
         const copyBottom = copy.offsetTop + copy.offsetHeight;
-        const s0 = clamp((sh - copyBottom - 28) / sh, 0.4, 0.72);
-        const y0 = copyBottom + 14 + (sh * s0) / 2;
-        g = { wide, start, dist, s0, dx0: 0, dy0: y0 - sh / 2 };
+        const s0 = clamp((sh - copyBottom - 28) / fh, 0.4, 0.72);
+        const y0 = copyBottom + 14 + (fh * s0) / 2;
+        g = { wide, start, dist, s0, dx0: 0, dy0: y0 - (ft + fh / 2) };
       }
       // A CSS-es (görgetéshez kötött) változat ezekből a változókból dolgozik.
       sec.style.setProperty('--s0', g.s0.toFixed(4));
@@ -369,6 +366,52 @@
     return { measure };
   }
 
+  /* ===== Telefonos böngészősávok színe =====
+     Az iOS 26-os Safari a keresősáv körüli részt a body háttérszínéből színezi (a theme-color-t már nem veszi figyelembe).
+     Ezért a body színe mindig annak a szekciónak a színe, ami éppen a képernyő alján van: jégfehér, fekete (videó) vagy kék. */
+  function edges() {
+    if (!('IntersectionObserver' in window)) return;
+    const css = n => getComputedStyle(root).getPropertyValue(n).trim();
+    const items = [['.hero', '--ice'], ['.works', '--ice'], ['.watch', '--ink'], ['.book', '--blue'], ['.site-foot', '--blue']]
+      .map(([s, v], i) => ({ el: $(s), c: css(v), i }))
+      .filter(x => x.el && x.c);
+    if (!items.length) return;
+    const on = new Set();
+    let current = '';
+    const pick = () => {
+      let best = null;
+      for (const it of items) if (on.has(it) && (!best || it.i > best.i)) best = it;
+      if (best && best.c !== current) { current = best.c; document.body.style.backgroundColor = current; }
+    };
+    const cb = es => {
+      for (const e of es) {
+        const it = items.find(x => x.el === e.target);
+        if (it) { if (e.isIntersecting) on.add(it); else on.delete(it); }
+      }
+      pick();
+    };
+    // A figyelt sáv a képernyő alsó 2%-a.
+    const opts = { rootMargin: '-98% 0px 0px 0px', threshold: 0 };
+    let io;
+    try { io = new IntersectionObserver(cb, Object.assign({ root: document }, opts)); } catch (e) { io = new IntersectionObserver(cb, opts); }
+    items.forEach(it => io.observe(it.el));
+  }
+
+  /* ===== Frissítéskor mindig az oldal tetejéről indulunk (az intro miatt) ===== */
+  function startAtTop() {
+    let touched = false;
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(t => addEventListener(t, () => { touched = true; }, { once: true, passive: true }));
+    const toTop = () => {
+      if (touched || scrollY === 0) return;
+      const prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      scrollTo(0, 0);
+      root.style.scrollBehavior = prev;
+    };
+    requestAnimationFrame(toTop);
+    addEventListener('load', toTop);
+  }
+
   /* ===== Foglalás: Calendly felugró ablak (csak kattintásra töltődik be) ===== */
   function booking() {
     if (!CALENDLY_URL) return;
@@ -423,8 +466,10 @@
   onChange(mqTall, measureAll);
   addEventListener('load', measureAll);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureAll).catch(() => {});
+  startAtTop();
   measureAll();
   nav();
+  edges();
   intro();
   booking();
 })();
