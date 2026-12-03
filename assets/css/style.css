@@ -8,8 +8,8 @@
 :root {
   --ice: #EEF3F5;
   --ink: #06080A;
-  --blue: #0A6CAD;
-  --blue-d: #08578C;
+  --blue: #0071E3;   /* Apple-kék (az apple.com gombjainak kékje) */
+  --blue-d: #0062C4;
   --slate: #4A5761;
   --line: #D3DCE1;
   --ph: #DDE5EA;
@@ -64,7 +64,7 @@ a { color: inherit; }
 .btn--blue { background: var(--blue); color: #fff; }
 .btn--blue:hover { background: var(--blue-d); }
 .btn--white { background: #fff; color: var(--blue); }
-.btn--white:hover { background: #E3ECF2; }
+.btn--white:hover { background: #EAF2FC; }
 .btn--sm { min-height: 44px; padding: 0 22px; font-size: 15px; }
 .btn--lg { min-height: 64px; padding: 0 40px; font-size: 20px; font-weight: 800; }
 .btn .sm { display: none; }
@@ -179,16 +179,26 @@ a { color: inherit; }
 .watch :focus-visible { outline-color: var(--ice); }
 .watch-frame { position: relative; flex: 0 1 405px; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: #16191C; }
 .watch-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.vbtn {
+.vctl {
   position: absolute; right: 14px; bottom: 14px; z-index: 2;
-  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
-  display: grid; place-items: center;
-  background: rgba(238, 243, 245, .92); color: var(--ink);
-  cursor: pointer; transform-origin: 100% 100%;
+  display: flex; align-items: center; gap: 8px;
+  transform-origin: 100% 100%;
 }
-.vbtn .i-pause { display: none; }
-.vbtn.is-playing .i-play { display: none; }
-.vbtn.is-playing .i-pause { display: block; }
+.vbtn {
+  height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(238, 243, 245, .94); color: var(--ink);
+  font: inherit; font-size: 15px; font-weight: 700; font-stretch: 110%; line-height: 1;
+  cursor: pointer; transition: background-color .2s;
+}
+.vbtn:hover { background: #fff; }
+.vbtn--sound { padding: 0 16px 0 12px; }
+.vbtn .i-pause, .vbtn .i-on { display: none; }
+.vbtn--play.is-playing .i-play { display: none; }
+.vbtn--play.is-playing .i-pause { display: block; }
+.vbtn--sound.is-on { background: var(--blue); color: #fff; }
+.vbtn--sound.is-on .i-off { display: none; }
+.vbtn--sound.is-on .i-on { display: block; }
 @media (max-width: 699px) { .watch-frame { flex-basis: 100%; } }
 
 .js-cine .watch { padding: 0; height: 200vh; }
@@ -197,18 +207,45 @@ a { color: inherit; }
   height: 100vh; height: 100svh;
   max-width: none; padding: 0; display: block; overflow: hidden;
 }
-.js-cine .watch-copy { position: absolute; z-index: 1; left: var(--pad); right: var(--pad); top: calc(var(--bar) + 20px); }
+.watch { --fx: 0%; --cy: 0%; --cdx: 0px; --cdy: -24px; }
+.js-cine .watch-copy { position: absolute; z-index: 1; left: var(--pad); right: var(--pad); top: calc(var(--bar) + 20px); will-change: transform, opacity; }
 .js-cine .watch .h2 { font-size: clamp(56px, 16vw, 140px); }
 .js-cine .watch-frame { position: absolute; z-index: 2; inset: 0; width: auto; aspect-ratio: auto; transform-origin: 50% 50%; will-change: transform; }
 @media (min-width: 900px) and (min-height: 600px) {
+  .watch { --fx: -50%; --cy: -50%; --cdx: -48px; --cdy: 0px; }
   .js-cine .watch { height: 220vh; }
   .js-cine .watch .h2 { font-size: clamp(56px, min(9vw, 15vh), 140px); }
   .js-cine .watch-copy { left: var(--edge); right: auto; top: calc(50% + var(--bar) / 2); width: min(44vw, 620px); transform: translateY(-50%); }
   .js-cine .watch-frame { inset: auto; top: calc(var(--bar) + 24px); left: 50%; height: calc(100% - var(--bar) - 48px); width: auto; aspect-ratio: 9 / 16; }
 }
 
+/* Görgetéshez kötött animációk (.sda): a böngésző maga hajtja, a görgetéssel egy ütemben. Ahol nincs ilyen, a main.js simított változata fut. */
+@keyframes c21-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(calc(var(--maxX, 0) * -1px), 0, 0); } }
+@keyframes c21-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes c21-frame {
+  0%, 4% { transform: translateX(var(--fx)) translate(var(--dx0, 0px), var(--dy0, 0px)) scale(var(--s0, 1)); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  70%, 100% { transform: translateX(var(--fx)) translate(0px, 0px) scale(1); }
+}
+@keyframes c21-ctl {
+  0%, 4% { transform: scale(var(--inv0, 1)); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  70%, 100% { transform: scale(1); }
+}
+@keyframes c21-copy {
+  0%, 8% { opacity: 1; visibility: visible; transform: translateY(var(--cy)) translate(0px, 0px); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  50%, 100% { opacity: 0; visibility: hidden; transform: translateY(var(--cy)) translate(var(--cdx), var(--cdy)); }
+}
+@supports (animation-timeline: view()) {
+  .sda.js-pin .works { view-timeline: --works block; view-timeline-inset: 0px; }
+  .sda.js-pin .track { animation: c21-slide linear both; animation-timeline: --works; animation-range: contain 0% contain 100%; }
+  .sda.js-pin .progress i::after { animation: c21-grow linear both; animation-timeline: --works; animation-range: contain 0% contain 100%; }
+  .sda.js-cine .watch { view-timeline: --watch block; view-timeline-inset: 0px; }
+  .sda.js-cine .watch-frame { animation: c21-frame linear both; animation-timeline: --watch; animation-range: contain 0% contain 100%; }
+  .sda.js-cine .vctl { animation: c21-ctl linear both; animation-timeline: --watch; animation-range: contain 0% contain 100%; }
+  .sda.js-cine .watch-copy { animation: c21-copy linear both; animation-timeline: --watch; animation-range: contain 0% contain 100%; }
+}
+
 /* Foglalás */
-.book { background: var(--blue); color: #fff; padding: clamp(88px, 11vw, 180px) 0; }
+.book { background: var(--blue); color: #fff; padding: clamp(88px, 11vw, 180px) 0 clamp(64px, 8vw, 120px); }
 .book-in {
   max-width: 1440px; margin: 0 auto; padding: 0 var(--pad);
   display: flex; flex-direction: column; align-items: flex-start; gap: clamp(28px, 3vw, 40px);
@@ -219,14 +256,17 @@ a { color: inherit; }
 .book :focus-visible { outline-color: #fff; }
 @media (max-width: 599px) { .book-row { flex-direction: column; align-items: stretch; } .book-row .btn { width: 100%; } }
 
-/* Footer */
+/* Footer: a kék foglalás sáv folytatása, így az oldal kékkel ér véget */
+.site-foot { background: var(--blue); color: #fff; }
 .foot {
-  max-width: 1440px; margin: 0 auto; padding: 40px var(--pad) 32px;
+  margin: 0 var(--edge); padding: 28px 0 32px;
+  border-top: 1px solid rgba(255, 255, 255, .32);
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px;
 }
 .foot-mark { font-size: 32px; line-height: 1; }
-.foot-meta { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: var(--slate); }
-.foot-meta a { color: var(--slate); }
+.foot-meta { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: #fff; }
+.foot-meta a { color: #fff; }
+.site-foot :focus-visible { outline-color: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
   .slot .in, .slot.is-on .out { transform: none; }
