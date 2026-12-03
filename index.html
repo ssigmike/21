@@ -9,25 +9,30 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-<!-- Link-előnézet (Facebook, Messenger, Instagram). Élesítéskor az og:image és og:url legyen teljes cím a domainnel, pl. https://21cutz.hu/assets/img/og.jpg -->
+<!-- Link-előnézet (Facebook, Messenger, Instagram). Ha lesz saját domain, az og:url és az og:image címét arra kell átírni, pl. https://21cutz.hu/assets/img/og.jpg -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="hu_HU">
 <meta property="og:title" content="21 cutz – Fehérváry Tomi barber, Baja">
 <meta property="og:description" content="Fade-ek, taperek, éles vonalak. Foglalj időpontot online.">
-<meta property="og:image" content="assets/img/og.jpg">
+<meta property="og:url" content="https://ssigmike.github.io/21/">
+<meta property="og:image" content="https://ssigmike.github.io/21/assets/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 
 <script>
-  /* Az intro csak akkor fut, ha az oldal tetején vagyunk és nincs kikapcsolva a mozgás. Ha a main.js nem töltene be, 3,5 mp után minden látszik. */
+  /* Betöltéskor (frissítéskor is) mindig az oldal tetejéről indulunk, és mindig lefut a teljes intro.
+     Ha a main.js nem töltene be, 4 mp után minden látszik. */
   (function () {
     var d = document.documentElement;
     d.classList.add('js');
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+    try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (e) {}
     try {
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && (window.scrollY || 0) < 40) {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         d.classList.add('intro-pending');
-        setTimeout(function () { d.classList.remove('intro-pending'); }, 3500);
+        setTimeout(function () { d.classList.remove('intro-pending'); }, 4000);
       }
     } catch (e) {}
   })();
