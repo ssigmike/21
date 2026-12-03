@@ -12,7 +12,6 @@
   const root = document.documentElement;
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mqWide = matchMedia('(min-width: 900px) and (min-height: 600px)');
-  const mqTall = matchMedia('(min-height: 560px)'); // alacsony képernyőn (fekvő telefon) a videó nem nyílik ki
   const mqCoarse = matchMedia('(pointer: coarse)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
@@ -247,7 +246,7 @@
     const frame = $('.watch-frame'), video = $('.watch-frame video');
     const ctl = $('.vctl'), playBtn = $('.vbtn--play'), soundBtn = $('.vbtn--sound');
     if (!sec || !stage || !copy || !frame || !video) return null;
-    let cine = false, g = null;
+    let cine = false, rise = false, g = null, r = null;
 
     const clearInline = () => {
       frame.style.transform = '';
@@ -256,7 +255,18 @@
       copy.style.visibility = '';
       if (ctl) ctl.style.transform = '';
     };
-    // Simított változat (ahol nincs görgetéshez kötött CSS animáció)
+    // Telefonos kinyílás simított változata (ahol nincs görgetéshez kötött CSS animáció)
+    const R0 = 0.7;
+    const smR = smoother.add({
+      target: () => (rise && r && !SDA ? clamp((scrollY - r.start) / r.dist, 0, 1) : null),
+      apply: p => {
+        const e = smooth(clamp((p - 0.08) / 0.92, 0, 1));
+        const s = R0 + (1 - R0) * e;
+        frame.style.transform = `scale(${s.toFixed(4)})`;
+        if (ctl) ctl.style.transform = `scale(${(1 / s).toFixed(4)})`;
+      }
+    });
+    // Desktopos kinyílás simított változata
     const sm = smoother.add({
       target: () => (cine && g && !SDA ? clamp((scrollY - g.start) / g.dist, 0, 1) : null),
       apply: p => {
@@ -274,28 +284,30 @@
       }
     });
     const measure = () => {
-      cine = !mqReduce.matches && mqTall.matches;
+      // Desktopon rögzített (sticky) kinyílás, telefonon és álló tableten görgetés közbeni kinyílás sticky nélkül.
+      cine = !mqReduce.matches && mqWide.matches;
+      rise = !mqReduce.matches && !cine;
       root.classList.toggle('js-cine', cine);
+      root.classList.toggle('js-rise', rise);
       clearInline();
-      if (!cine) { g = null; return; }
-      const wide = mqWide.matches;
+      g = null; r = null;
+      if (rise) {
+        const vh = innerHeight, fh = frame.offsetHeight;
+        const top = frame.getBoundingClientRect().top + scrollY;
+        r = { start: top - vh, dist: Math.max(1, Math.min(fh, vh)) };
+        smoother.snap(smR);
+        return;
+      }
+      if (!cine) return;
+      const wide = true;
       const sw = stage.clientWidth, sh = stage.clientHeight;
       const fw = frame.offsetWidth;
       const start = sec.getBoundingClientRect().top + scrollY;
       const dist = Math.max(1, sec.offsetHeight - sh);
-      if (wide) {
-        const edge = copy.offsetLeft;
-        const s0 = clamp((sw * 0.34) / fw, 0.42, 0.66);
-        const x0 = sw - edge - (fw * s0) / 2;
-        g = { wide, start, dist, s0, dx0: x0 - sw / 2, dy0: 0 };
-      } else {
-        // A kinyílt videó a felső sáv alatt kezdődik (top: --bar), ehhez képest számolunk.
-        const ft = frame.offsetTop, fh = frame.offsetHeight;
-        const copyBottom = copy.offsetTop + copy.offsetHeight;
-        const s0 = clamp((sh - copyBottom - 28) / fh, 0.4, 0.72);
-        const y0 = copyBottom + 14 + (fh * s0) / 2;
-        g = { wide, start, dist, s0, dx0: 0, dy0: y0 - (ft + fh / 2) };
-      }
+      const edge = copy.offsetLeft;
+      const s0 = clamp((sw * 0.34) / fw, 0.42, 0.66);
+      const x0 = sw - edge - (fw * s0) / 2;
+      g = { wide, start, dist, s0, dx0: x0 - sw / 2, dy0: 0 };
       // A CSS-es (görgetéshez kötött) változat ezekből a változókból dolgozik.
       sec.style.setProperty('--s0', g.s0.toFixed(4));
       sec.style.setProperty('--inv0', (1 / g.s0).toFixed(4));
@@ -463,7 +475,6 @@
   });
   onChange(mqWide, measureAll);
   onChange(mqReduce, measureAll);
-  onChange(mqTall, measureAll);
   addEventListener('load', measureAll);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureAll).catch(() => {});
   startAtTop();
