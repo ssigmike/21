@@ -5,7 +5,7 @@
   /* ===== Beállítás =====
      Ide jön Tomi Calendly linkje, pl. 'https://calendly.com/21cutz/vagas'.
      Amíg üres, a foglalás gombok a lenti kék „Foglalj helyet.” sávhoz görgetnek. */
-  const CALENDLY_URL = '';
+  const CALENDLY_URL = 'https://calendly.com/gyurkitsakos01/hajnyiras';
 
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
