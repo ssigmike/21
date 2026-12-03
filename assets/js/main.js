@@ -12,7 +12,8 @@
   const root = document.documentElement;
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mqWide = matchMedia('(min-width: 900px) and (min-height: 600px)');
-  const mqTall = matchMedia('(min-height: 560px)'); // alacsony képernyőn (fekvő telefon) a videó nem nyílik ki, egyszerű elrendezés
+  const mqTall = matchMedia('(min-height: 560px)'); // alacsony képernyőn (fekvő telefon) a videó nem nyílik ki
+  const mqCoarse = matchMedia('(pointer: coarse)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
   const store = {
@@ -20,6 +21,38 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* nem baj */ } }
   };
   const onChange = (mq, fn) => (mq.addEventListener ? mq.addEventListener('change', fn) : mq.addListener(fn));
+
+  /* Görgetéshez kötött animációk: ahol a böngésző tudja (Chrome, Edge, Safari 26+), a CSS hajtja őket a grafikus
+     rétegen, a görgetéssel egy ütemben, így nem akadnak. Máshol egy simított JS-es változat fut (lásd smoother). */
+  const SDA = !/[?&]nosda\b/.test(location.search) && !!(window.CSS && CSS.supports &&
+    CSS.supports('animation-timeline: view()') && CSS.supports('animation-range: contain 0% contain 100%'));
+  root.classList.toggle('sda', SDA);
+
+  /* ===== Simító (csak ott, ahol nincs görgetéshez kötött CSS animáció) =====
+     A görgetés helyett egy kicsit késleltetett, folyamatos értéket követünk, így egérgörgővel sem lépcsőzetes. */
+  const smoother = (() => {
+    const items = [];
+    let raf = 0, last = 0;
+    const tick = now => {
+      const dt = Math.min(64, now - last || 16);
+      last = now;
+      const a = 1 - Math.exp(-dt / 90);
+      let active = false;
+      for (const it of items) {
+        const t = it.target();
+        if (t === null) continue;
+        it.cur += (t - it.cur) * a;
+        if (Math.abs(t - it.cur) < 0.0004) it.cur = t; else active = true;
+        it.apply(it.cur);
+      }
+      raf = active ? requestAnimationFrame(tick) : 0;
+    };
+    return {
+      add(it) { items.push(Object.assign({ cur: 0 }, it)); return items[items.length - 1]; },
+      kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } },
+      snap(it) { const t = it.target(); if (t !== null) { it.cur = t; it.apply(t); } }
+    };
+  })();
 
   /* ===== Intro: a „21” szétválik, középre jön a „cutz”, az 1-es a „cutz” mögött átcsúszik balra =====
      Első látogatáskor ~2,3 mp, utána a rövid (~1 mp) változat fut. */
@@ -137,7 +170,8 @@
     });
   }
 
-  /* ===== Munkák galéria ===== */
+  /* ===== Munkák galéria =====
+     Mobilon ujjal lapozható. Desktopon lefelé görgetve oldalra csúszik (.js-pin). */
   function works() {
     const sec = $('.works'), pin = $('.works-pin'), track = $('.track');
     const prev = $('[data-prev]'), next = $('[data-next]'), bar = $('.progress i');
@@ -147,9 +181,10 @@
     let pinned = false, maxX = 0, start = 0, offs = [];
 
     const progress = () => (pinned && maxX > 0 ? clamp((scrollY - start) / maxX, 0, 1) : 0);
-    const buttons = p => {
+    const buttons = () => {
       if (!prev || !next) return;
       if (pinned) {
+        const p = progress();
         prev.disabled = p <= 0.002;
         next.disabled = p >= 0.998;
       } else {
@@ -158,32 +193,36 @@
         next.disabled = track.scrollLeft >= max - 2;
       }
     };
-    const update = () => {
-      if (!pinned) return;
-      const p = progress();
-      track.style.transform = `translate3d(${(-p * maxX).toFixed(1)}px,0,0)`;
-      if (bar) bar.style.setProperty('--p', p.toFixed(4));
-      buttons(p);
-    };
+    const sm = smoother.add({
+      target: () => (pinned && !SDA ? progress() : null),
+      apply: p => {
+        track.style.transform = `translate3d(${(-p * maxX).toFixed(1)}px,0,0)`;
+        if (bar) bar.style.setProperty('--p', p.toFixed(4));
+      }
+    });
     const measure = () => {
       pinned = mqWide.matches && !mqReduce.matches;
       root.classList.toggle('js-pin', pinned);
+      track.style.transform = '';
+      if (bar) bar.style.removeProperty('--p');
       if (!pinned) {
         sec.style.height = '';
-        track.style.transform = '';
-        buttons(0);
+        sec.style.removeProperty('--maxX');
+        buttons();
         return;
       }
-      track.style.transform = 'none';
-      const tr = track.getBoundingClientRect();
+      // offsetLeft-tel mérünk: ezt nem befolyásolja az éppen futó eltolás.
       const cs = getComputedStyle(track);
       const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
-      offs = cards.map(c => c.getBoundingClientRect().left - tr.left - padL);
-      const lastR = cards[cards.length - 1].getBoundingClientRect().right;
-      maxX = Math.max(0, lastR - tr.left + padR - tr.width);
+      const base = track.offsetLeft;
+      offs = cards.map(c => c.offsetLeft - base - padL);
+      const last = cards[cards.length - 1];
+      maxX = Math.max(0, last.offsetLeft - base + last.offsetWidth + padR - track.clientWidth);
+      sec.style.setProperty('--maxX', maxX.toFixed(1));
       sec.style.height = (pin.offsetHeight + maxX) + 'px';
       start = sec.getBoundingClientRect().top + scrollY;
-      update();
+      smoother.snap(sm);
+      buttons();
     };
     const go = dir => {
       const behavior = mqReduce.matches ? 'auto' : 'smooth';
@@ -203,43 +242,46 @@
       if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     });
-    track.addEventListener('scroll', () => buttons(0), { passive: true });
-    return { measure, update };
+    track.addEventListener('scroll', buttons, { passive: true });
+    return { measure, onScroll: buttons };
   }
 
-  /* ===== Nézz bele! – a videó görgetésre kis kártyából kitölti a képernyőt ===== */
+  /* ===== Nézz bele! – a videó görgetésre kis kártyából kitölti a képernyőt, és van hangja ===== */
   function watch() {
     const sec = $('.watch'), stage = $('.watch-stage'), copy = $('.watch-copy');
-    const frame = $('.watch-frame'), video = $('.watch-frame video'), btn = $('.vbtn');
+    const frame = $('.watch-frame'), video = $('.watch-frame video');
+    const ctl = $('.vctl'), playBtn = $('.vbtn--play'), soundBtn = $('.vbtn--sound');
     if (!sec || !stage || !copy || !frame || !video) return null;
     let cine = false, g = null;
 
-    const reset = () => {
+    const clearInline = () => {
       frame.style.transform = '';
       copy.style.transform = '';
       copy.style.opacity = '';
       copy.style.visibility = '';
-      if (btn) btn.style.transform = '';
+      if (ctl) ctl.style.transform = '';
     };
-    const update = () => {
-      if (!cine || !g) return;
-      const p = clamp((scrollY - g.start) / g.dist, 0, 1);
-      const e = smooth(clamp((p - 0.04) / 0.66, 0, 1));
-      const s = g.s0 + (1 - g.s0) * e;
-      const dx = g.dx0 * (1 - e), dy = g.dy0 * (1 - e);
-      frame.style.transform = (g.wide ? 'translateX(-50%) ' : '') + `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${s.toFixed(4)})`;
-      if (btn) btn.style.transform = `scale(${(1 / s).toFixed(4)})`;
-      const fade = 1 - smooth(clamp((p - 0.08) / 0.42, 0, 1));
-      copy.style.opacity = fade.toFixed(3);
-      copy.style.transform = g.wide
-        ? `translateY(-50%) translateX(${(-48 * (1 - fade)).toFixed(1)}px)`
-        : `translateY(${(-24 * (1 - fade)).toFixed(1)}px)`;
-      copy.style.visibility = fade < 0.02 ? 'hidden' : '';
-    };
+    // Simított változat (ahol nincs görgetéshez kötött CSS animáció)
+    const sm = smoother.add({
+      target: () => (cine && g && !SDA ? clamp((scrollY - g.start) / g.dist, 0, 1) : null),
+      apply: p => {
+        const e = smooth(clamp((p - 0.04) / 0.66, 0, 1));
+        const s = g.s0 + (1 - g.s0) * e;
+        const dx = g.dx0 * (1 - e), dy = g.dy0 * (1 - e);
+        frame.style.transform = (g.wide ? 'translateX(-50%) ' : '') + `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${s.toFixed(4)})`;
+        if (ctl) ctl.style.transform = `scale(${(1 / s).toFixed(4)})`;
+        const fade = 1 - smooth(clamp((p - 0.08) / 0.42, 0, 1));
+        copy.style.opacity = fade.toFixed(3);
+        copy.style.transform = g.wide
+          ? `translateY(-50%) translateX(${(-48 * (1 - fade)).toFixed(1)}px)`
+          : `translateY(${(-24 * (1 - fade)).toFixed(1)}px)`;
+        copy.style.visibility = fade < 0.02 ? 'hidden' : '';
+      }
+    });
     const measure = () => {
       cine = !mqReduce.matches && mqTall.matches;
       root.classList.toggle('js-cine', cine);
-      reset();
+      clearInline();
       if (!cine) { g = null; return; }
       const wide = mqWide.matches;
       const sw = stage.clientWidth, sh = stage.clientHeight;
@@ -247,9 +289,9 @@
       const start = sec.getBoundingClientRect().top + scrollY;
       const dist = Math.max(1, sec.offsetHeight - sh);
       if (wide) {
-        const pad = copy.offsetLeft;
+        const edge = copy.offsetLeft;
         const s0 = clamp((sw * 0.34) / fw, 0.42, 0.66);
-        const x0 = sw - pad - (fw * s0) / 2;
+        const x0 = sw - edge - (fw * s0) / 2;
         g = { wide, start, dist, s0, dx0: x0 - sw / 2, dy0: 0 };
       } else {
         const copyBottom = copy.offsetTop + copy.offsetHeight;
@@ -257,33 +299,57 @@
         const y0 = copyBottom + 14 + (sh * s0) / 2;
         g = { wide, start, dist, s0, dx0: 0, dy0: y0 - sh / 2 };
       }
-      update();
+      // A CSS-es (görgetéshez kötött) változat ezekből a változókból dolgozik.
+      sec.style.setProperty('--s0', g.s0.toFixed(4));
+      sec.style.setProperty('--inv0', (1 / g.s0).toFixed(4));
+      sec.style.setProperty('--dx0', g.dx0.toFixed(1) + 'px');
+      sec.style.setProperty('--dy0', g.dy0.toFixed(1) + 'px');
+      smoother.snap(sm);
     };
 
     // Lejátszás: csak akkor tölt be, amikor közel érünk, és csak látható állapotban megy.
-    let loaded = false, userPaused = false;
+    // Magától némítva indul (a böngészők csak így engedik); a „Hang be” gombbal szól.
+    let loaded = false, userPaused = false, soundOn = false;
     const load = () => {
       if (loaded) return;
       loaded = true;
       $$('source[data-src]', video).forEach(s => { s.src = s.dataset.src; s.removeAttribute('data-src'); });
       video.load();
     };
-    const setBtn = playing => {
-      if (!btn) return;
-      btn.classList.toggle('is-playing', playing);
-      btn.setAttribute('aria-label', playing ? 'Videó megállítása' : 'Videó lejátszása');
+    const setPlayBtn = playing => {
+      if (!playBtn) return;
+      playBtn.classList.toggle('is-playing', playing);
+      playBtn.setAttribute('aria-label', playing ? 'Videó megállítása' : 'Videó lejátszása');
+    };
+    const setSound = on => {
+      soundOn = on;
+      video.muted = !on;
+      if (!soundBtn) return;
+      soundBtn.classList.toggle('is-on', on);
+      const label = soundBtn.querySelector('span');
+      if (label) label.textContent = on ? 'Hang ki' : 'Hang be';
     };
     const play = () => {
       load();
-      video.muted = true;
+      video.muted = !soundOn;
       const pr = video.play();
-      if (pr && pr.catch) pr.catch(() => setBtn(false));
+      if (pr && pr.catch) pr.catch(() => {
+        // Ha hanggal nem engedi a böngésző, némítva próbáljuk újra.
+        if (!video.muted) { setSound(false); const p2 = video.play(); if (p2 && p2.catch) p2.catch(() => setPlayBtn(false)); }
+        else setPlayBtn(false);
+      });
     };
-    video.addEventListener('play', () => setBtn(true));
-    video.addEventListener('pause', () => setBtn(false));
-    if (btn) btn.addEventListener('click', () => {
+    video.addEventListener('play', () => setPlayBtn(true));
+    video.addEventListener('pause', () => setPlayBtn(false));
+    if (playBtn) playBtn.addEventListener('click', () => {
       if (video.paused) { userPaused = false; play(); }
       else { userPaused = true; video.pause(); }
+    });
+    if (soundBtn) soundBtn.addEventListener('click', () => {
+      if (soundOn) { setSound(false); return; }
+      setSound(true);
+      userPaused = false;
+      play();
     });
     if ('IntersectionObserver' in window) {
       const near = new IntersectionObserver(es => {
@@ -292,7 +358,7 @@
       near.observe(sec);
       const seen = new IntersectionObserver(es => {
         for (const e of es) {
-          if (e.isIntersecting) { if (!userPaused && !mqReduce.matches) play(); }
+          if (e.isIntersecting) { if (!userPaused && (!mqReduce.matches || soundOn)) play(); }
           else if (!video.paused) video.pause();
         }
       }, { threshold: 0.2 });
@@ -300,13 +366,13 @@
     } else {
       load();
     }
-    return { measure, update };
+    return { measure };
   }
 
   /* ===== Foglalás: Calendly felugró ablak (csak kattintásra töltődik be) ===== */
   function booking() {
     if (!CALENDLY_URL) return;
-    const url = CALENDLY_URL + (CALENDLY_URL.includes('?') ? '&' : '?') + 'primary_color=0a6cad';
+    const url = CALENDLY_URL + (CALENDLY_URL.includes('?') ? '&' : '?') + 'primary_color=0071e3';
     let ready = null;
     const ensure = () => ready || (ready = new Promise((res, rej) => {
       const css = document.createElement('link');
@@ -338,12 +404,20 @@
   const measureAll = () => { if (W) W.measure(); if (V) V.measure(); };
   let ticking = false;
   addEventListener('scroll', () => {
-    if (ticking) return;
+    if (!SDA) smoother.kick();
+    if (ticking || !W) return;
     ticking = true;
-    requestAnimationFrame(() => { ticking = false; if (W) W.update(); if (V) V.update(); });
+    requestAnimationFrame(() => { ticking = false; W.onScroll(); });
   }, { passive: true });
-  let rt = 0;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(measureAll, 120); });
+  // Telefonon görgetés közben a böngésző sávja miatt folyton változik a magasság: ilyenkor nem mérünk újra.
+  let rt = 0, lastW = innerWidth, lastH = innerHeight;
+  addEventListener('resize', () => {
+    const w = innerWidth, h = innerHeight;
+    if (w === lastW && mqCoarse.matches && Math.abs(h - lastH) < 160) return;
+    lastW = w; lastH = h;
+    clearTimeout(rt);
+    rt = setTimeout(measureAll, 120);
+  });
   onChange(mqWide, measureAll);
   onChange(mqReduce, measureAll);
   onChange(mqTall, measureAll);
